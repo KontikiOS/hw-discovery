@@ -36,8 +36,8 @@ Android header **v0**, 4096-byte page, kernel payload 12 965 103 B,
 `loop.max_part=7`, `buildvariant=user`; фактическая `/proc/cmdline` denied.
 Пакет содержит `abl.elf` и `xbl.elf` (анализировались только на хосте), отдельных
 `recovery.img`, `dtbo.img`, `vbmeta.img` нет. Это подтверждает stock
-формат **точного релиза**, не хэш установленного раздела; ABL может добавлять
-параметры, а принятие изменённого image/ramdisk **UNKNOWN**.
+формат **точного релиза**, не хэш установленного раздела. Загрузка изменённых
+RAM-образов и переданные параметры проверялись отдельно в [M2](../milestones/M2-ram-bringup.md).
 **COMMUNITY_REPORTED**: на старой прошивке Kon‑Tiki 2 в отдельном recovery
 был ramdisk. Ссылки — [EDL](edl.md), [проверка OTA](../research/sources.md).
 
@@ -58,6 +58,49 @@ Android header **v0**, 4096-byte page, kernel payload 12 965 103 B,
    Это не доказательство запуска своего `/init`; отдельная проба описана в
    [M2](../milestones/M2-ram-bringup.md). Не менять AVB, не имитировать
    подпись. `kexec` не проверен как путь возврата.
+
+## Передача управления ARM64 из OTA ABL
+
+**VERIFIED_SOURCE**, только `abl.elf` из подписанного OTA 13752, не live
+readback. `lzma.LZMADecompressor(format=lzma.FORMAT_ALONE)` от `0x3078`
+(заголовок GUID-секции в `0x3060`) даёт firmware volume 381 128 B, SHA-256
+`70dd18478ebd254e9f6bec1a3f6d8e599972d002f64e640edc1c45b1346a21a4`.
+Срез от `0xb8` до конца — `LinuxLoader.efi` (380 944 B), SHA-256
+`b41192e8b11ee004ff615668e663271a51b1b9625e1d049d44176e7087c17bd7`.
+`llvm-objdump -h` исходного PE вернул `debug directory has uneven size`
+(пара debug RVA/size `0x5b9f0/0xea`). Для анализа в отдельной копии
+обнулена только эта пара (8 B: `e_lfanew + 24 + 112 + 6*8`, PE32+).
+Затем `llvm-objdump -d --no-show-raw-insn` и `strings -tx` позволяют сверять
+ссылки на строки по RVA (`ImageBase=0`, у `.text` RVA и file offset `0x1000`).
+Ни копия PE, ни декомпиляция не отправлялись на устройство.
+
+| RVA | Что видно в статической ARM64-ветке |
+|---|---|
+| `0xa788`, `0xb12c–0xb2d4` | Функция со строками `BootLinux:` начинается у `0xa788`. Для адресов используются EFI-переменные `KernelBaseAddr` и `KernelSize` либо база из платформенной RAM и константы. В показанном пути выбор адреса загрузки идёт до распаковки, не по ARM64 `text_offset`. |
+| `0xc8d8–0xcc20` | Gzip распаковывается в вычисленный адрес ядра. После проверки `ARMd` сравниваются `Image.image_size` (смещение `+0x10`) и расстояние до буфера DT; превышение ведёт к `DTB header can get corrupted due to runtime kernel size`. |
+| `0xb924` → `0x11438` | Функция обновления DT заполняет `/memory/reg`, пишет `/chosen/bootargs`, а при ненулевом размере ramdisk — `/chosen/linux,initrd-start/end`. Подблок `0x11d4c` ищет `/reserved-memory/splash_region` (принимается `splash_region@…`) и пытается править `reg`. При отсутствии узла ветка `0x11e44` переходит к обработке `/chosen` (`0x11fcc`), а не прерывает загрузку сама по себе. |
+| `0xbdc4–0xbdcc`, `0x8d48` | После выхода из UEFI boot services путь вызывает подготовку CPU: маскирует IRQ/FIQ/SError, подпрограммы очищают `SCTLR_ELx.C/I/M` для текущего EL и инвалидируют TLB. Это проверка намерения кода, не замер состояния CPU или согласованности кэшей на плате. |
+| `0xc0e4–0xc0f8` | Прямой вызов ARM64 Image: `x0` — адрес итогового DTB, `x1–x3` обнулены; `blr x8` по вычисленному адресу ядра. `0xc0e0` — соседний переход из другой ветки, не вход в `BootLinux`. В бинарнике есть также отдельная ветка с гипервизором. |
+
+**Расчёт, не наблюдение:** если выбран путь с константами и база `B`, ARM64
+Image размещается в `K = B | 0x80000`, конец рабочего окна — `E = B + 0x5600000`.
+При странице 4096 B и внешнем `ramdisk=0` ABL вычисляет `R = E - 0x1000`,
+`D = R - 0x201000`, где `D` — начало рабочего буфера DT. Например, для
+`B=0x40000000` (начало первого видимого банка) получаются `K=0x40080000`,
+`D=0x453fe000`, `R=0x455ff000`. Ни `[K,K+image_size)` stock (`image_size=0x2519000`)
+и v4 (`0x7a0000`), ни `[D,R)` в этом примере не пересекаются с фиксированными
+резервами `stock-memory-v1.json`. Это не подтверждает фактическую базу или
+отсутствие пересечений при другом размещении и после fixups.
+
+[Протокол Linux 6.12 ARM64](https://www.kernel.org/doc/html/v6.12/arch/arm64/booting.html)
+требует 2 MiB-выравнивания `K - text_offset`. У stock `text_offset=0x80000`,
+у v4 — `0`. В приведённом сценарии stock выполняет условие, v4 — нет.
+Однако v4 (`4 KiB`, `VA48`, `RELOCATABLE=y`, `RANDOMIZE_BASE=n`) работает
+в QEMU и со смещением `0x80000`: `pi/map_kernel.c` учитывает
+`pa_base % MIN_KIMG_ALIGN` и без рандомизации. Расхождение с протоколом —
+гипотеза для проверки, не объяснение аппаратного симптома. Точные адреса
+на BOOX, выбранная ветка ABL, `CurrentEL` и состояние регистров при входе
+пока **UNKNOWN**. Аппаратные маркеры до MMU — в [отчёте M2](../milestones/M2-ram-bringup.md#контроль-входа-и-границы-mmu-на-полноразмерном-v4).
 
 ## Legacy dm-verity и штатный режим recovery
 
