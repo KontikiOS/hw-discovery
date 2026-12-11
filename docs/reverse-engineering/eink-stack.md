@@ -99,6 +99,18 @@ denied. `/system/waveform` отсутствует (не путать с root `/w
 это строковая константа по `waveform_version_read`, не версия LUT.
 Содержимое onyxconfig не снималось.
 
+**VERIFIED_SOURCE**: из подписанного OTA Kon‑Tiki 2 3.3.2-mc (build 13752)
+извлечён `/waveform/eink_waveform.wbf` (284 075 B;
+SHA-256 `4860192fc9a670fae8cc5f3db4e7fd7f49aa6db5c8f127eef31688d0ebcb0589`).
+Проверены заявленная длина и CRC32 `85236ce3` (при нулевых первых четырёх
+байтах), по [описанию формата inkwave](https://github.com/fread-ink/inkwave/blob/ebc27ae10a3ede08a417549421ba68a19327a7bd/main.c#L247).
+В заголовке 8 индексов режимов и 14 температурных интервалов (поля
+`0x25`/`0x26` + 1). Границы от `0x30` строго возрастают:
+`0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 38, 43, 48 °C`;
+сумма байтов границ по модулю 256 совпала с байтом контроля `0x47`.
+Это метаданные файла, не рабочий диапазон панели и не доказательство,
+что штатный драйвер использует все интервалы. Данные LUT не декодировались.
+
 **VERIFIED_DEVICE / VERIFIED_SOURCE**: live DT и OTA FDT объявляют thermal source
 `battery` (`factor=1000`) и `emmc_therm` (`factor=1`).
 `epdc_thermal_get_temp_from_soc` вызывает `thermal_zone_get_temp`, делит успешные
@@ -107,8 +119,8 @@ denied. `/system/waveform` отсутствует (не путать с root `/w
 с `regulator_get_voltage` (возврат через regulator API в данной реализации)
 и поиск температурного индекса `onyx_epdc_fb_get_temp_index`.
 **UNKNOWN**: какая ветка выбрана в runtime, полный порядок fallback,
-температурные интервалы конкретного WBF, panel-matched checksum, VCOM и
-sequence питания. WBF Note Air на ED078KH4 не переносить.
+какие интервалы WBF реально использует драйвер, совпадает ли активный WBF
+с OTA, VCOM и sequence питания. WBF Note Air на ED078KH4 не переносить.
 
 **INFERRED**: для backend stock есть основание заменить Framework нативным
 процессом: kernel SEPDC и прямой fd существуют. Сначала подтвердить
