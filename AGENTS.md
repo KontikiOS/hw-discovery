@@ -7,3 +7,4 @@
 - Keep raw captures and local decompilation outputs inside gitignored `artifacts/`. Commit only documentation, scripts, tests, and sanitized derivatives.
 - Explicitly distinguish `VERIFIED_DEVICE`, `VERIFIED_SOURCE`, `COMMUNITY_REPORTED`, `INFERRED`, and `UNKNOWN`. Android property visibility, Device Tree presence, and verified Linux runtime operation are three distinct facts.
 - Architectural invariant: keep factory PBL, XBL, XBLBAK, ABL, stock recovery, both GPTs, and critical firmware/modem/calibration partitions untouched.
+- Licensing: original host tools/tests are MIT and original documentation is CC-BY-SA-4.0; see the repository license files. Do not apply these licenses to third-party OTA images, firmware, or cited upstream work.

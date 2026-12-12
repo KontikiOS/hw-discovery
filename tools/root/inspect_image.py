@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """Inspect an offline legacy Android boot/recovery image; never extract cpio or write."""
 
 import argparse

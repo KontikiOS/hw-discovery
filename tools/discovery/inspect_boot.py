@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """Examine the public legacy OTA boot image and its embedded FDTs offline."""
 
 import argparse

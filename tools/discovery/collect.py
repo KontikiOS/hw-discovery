@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """M0: collect an allowlisted snapshot to a new, private host directory."""
 
 import argparse

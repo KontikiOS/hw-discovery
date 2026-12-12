@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """Rebuild only the signed Kon-Tiki 2 3.3.2-mc stock recovery on the host."""
 
 import argparse

@@ -73,7 +73,11 @@ python3 tools/discovery/inspect_boot.py artifacts/analysis/ota-replay/boot.img -
 
 ## Licensing & Attribution
 
-Original scripts and documentation in `hw-discovery` were authored for KontikiOS (originally under `KonOS`) and currently carry no repository-wide `LICENSE` file (owner selection pending; `MIT` or `Apache-2.0` is recommended for host tooling and `CC-BY-SA-4.0` or `MIT` for documentation). External references (`Hagb/decryptBooxUpdateUpx`, `GlassineOS`, `fread-ink/inkwave`, AOSP, ONYX OTA) preserve their original attribution and URLs; extracted proprietary binaries remain excluded from Git.
+Original Python tools and tests in `tools/` are MIT-licensed ([`LICENSE`](LICENSE)).
+Original documentation is CC-BY-SA-4.0 ([`LICENSE-DOCS`](LICENSE-DOCS)).
+External references (`Hagb/decryptBooxUpdateUpx`, `GlassineOS`,
+`fread-ink/inkwave`, AOSP, ONYX OTA) retain their attribution.
+Proprietary images and firmware are not relicensed and remain outside Git.
 
 ## Related KontikiOS Repositories
 

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """Reproduce the partition table, passive statistics and binary hash manifest offline."""
 
 import argparse

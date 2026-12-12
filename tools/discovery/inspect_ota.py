@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 KontikiOS contributors
+
 """Inspect selected entries of the public, fixed Kon-Tiki 2 OTA (no ADB, host-only)."""
 
 import argparse
