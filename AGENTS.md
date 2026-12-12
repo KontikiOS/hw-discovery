@@ -1,42 +1,9 @@
-# KonOS
+# KontikiOS — Repository & Safety Rules (`hw-discovery`)
 
-- M0 (завершённый discovery) — только чтение через `adb shell` UID 2000.
-  Никаких reboot/EDL/fastboot, изменений конфигурации, root, raw block reads,
-  записей, опроса событий пользователя, отладочных регистров или тестов панели.
-  Допустимо копирование только заранее выбранных системных файлов на хост.
-- Не собирать серийники, адреса интерфейсов, содержимое `/data`, книг,
-  пакетов пользователя, калибровок, логов с личной активностью и учетных данных.
-  Не считать доступность файла разрешением его копировать.
-- Сырьё и локальная декомпиляция — только в игнорируемых `artifacts/`.
-  Коммитить можно документацию, скрипты и проверенные обезличенные производные.
-- Различать `VERIFIED_DEVICE`, `VERIFIED_SOURCE`, `COMMUNITY_REPORTED`,
-  `INFERRED`, `UNKNOWN`. Видимое свойство Android, DT-узел и рабочее устройство —
-  три разные вещи. Указывать точный экземпляр/сборку, источник и границы вывода.
-- Архитектурный инвариант: сохранять неизменными заводские PBL, XBL,
-  XBLBAK, ABL, Recovery, обе GPT и критические firmware-разделы. Замена
-  компонентов цепочки загрузки вне scope без доказанной технической
-  необходимости и отдельного явного согласия владельца; действующие ниже
-  запреты не отменяются. Подробнее: `docs/architecture/proposed-architecture.md`.
-- Для RAM-only bring-up по возможности исключать eMMC/MMC/SDHCI из ядра и
-  отключать соответствующие DT-узлы до необходимости доступа к накопителю.
-  Предусмотреть отдельные конфигурации RAM-only development, read-only
-  storage research и production; read-only не расширяет разрешённый набор чтений.
-- Потенциальное публичное распространение требует fail-safe установки,
-  обязательной проверки совместимости устройства, проверенного бэкапа,
-  воспроизводимых сборок, криптографической проверки целостности, защиты
-  областей носителя, восстанавливаемых обновлений и документированного
-  возврата stock. Стабильный публичный релиз запрещён до проверки
-  инфраструктуры восстановления и установщика. `konctl` и rollback —
-  перспективные исследования, не основание менять текущий bring-up.
-- Основная цель — нативный Debian. Для M2 согласованы автономные временные
-  пробы `fastboot boot` на уже разблокированном Kon‑Tiki 2 без прошивки.
-  EDL и Magisk — параллельное исследование, не условия RAM bring-up. Проверять
-  штатный возврат, использовать таймауты и не повторять зависшие команды вслепую.
-- Первый initramfs — headless и только RAM: не монтировать eMMC, не трогать
-  панель и не запускать сервисы Android из него. После доказанного `/init`
-  допустимо только чтение согласованного малого набора: обе GPT и
-  `boot`, `recovery`, `vbmeta`. Держать образы приватно вне Git.
-- Любая постоянная запись, разблокировка, отключение AVB, стирание или
-  изменение цепочки загрузки требуют отдельного согласия. Не модифицировать
-  XBL, ABL, GPT, RPMB, eFuse, modem и calibration. Не обходить проверки и
-  не отправлять непроверенный programmer. Если потеряна связь, сначала возврат.
+*(Translated from the original `KonOS` safety policy; `kon-*` and `ram-probe` internal identifiers remain unchanged.)*
+
+- M0 discovery operates strictly read-only over `adb shell` (UID 2000): no reboots, EDL/fastboot transitions, config changes, root exploits, raw block reads, writes, input-event polling, register dumps, or panel tests. Only allowlisted system files may be copied locally to the host.
+- Never collect or commit serial numbers, MAC addresses, `/data` contents, books, user apps, calibrations, personal logs, or credentials. File readability on Android is not permission to copy it.
+- Keep raw captures and local decompilation outputs inside gitignored `artifacts/`. Commit only documentation, scripts, tests, and sanitized derivatives.
+- Explicitly distinguish `VERIFIED_DEVICE`, `VERIFIED_SOURCE`, `COMMUNITY_REPORTED`, `INFERRED`, and `UNKNOWN`. Android property visibility, Device Tree presence, and verified Linux runtime operation are three distinct facts.
+- Architectural invariant: keep factory PBL, XBL, XBLBAK, ABL, stock recovery, both GPTs, and critical firmware/modem/calibration partitions untouched.

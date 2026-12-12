@@ -1,44 +1,13 @@
-# Питание и wakeup
+# Power Management & Wakeup
 
-**VERIFIED_DEVICE**: `CONFIG_SUSPEND`, `PM_AUTOSLEEP`, `PM_WAKELOCKS`,
-`CPU_IDLE`, `MSM_PM`; есть `state`, `autosleep`, `wakeup_count`, `system_sleep/`,
-`wake_lock`, `wake_unlock`. Shell не читает `state`, `autosleep`, `wakeup_count`,
-debugfs `wakeup_sources` и значительную часть PM sysfs. `mem_sleep` не найден.
-Поддержка suspend в конфиге не подтверждает, что suspend-to-RAM или deep sleep
-надёжны на этой сборке. Никто не инициировал suspend/resume в M0.
+**`VERIFIED_DEVICE`:** Stock config enables `CONFIG_SUSPEND`, `PM_AUTOSLEEP`, `PM_WAKELOCKS`, `CPU_IDLE`, and `MSM_PM`; sysfs exposes `state`, `autosleep`, `wakeup_count`, `system_sleep/`, `wake_lock`, and `wake_unlock` (most attributes and debugfs `wakeup_sources` are denied to UID 2000; `mem_sleep` is absent). Kernel config flags do not confirm reliable suspend-to-RAM or deep sleep behavior. No suspend/resume cycles were triggered in M0.
 
-**VERIFIED_DEVICE**: cpuidle `msm_idle` / governor `qcom`, `wfi`, `ret`, `pc`
-для CPU0 и CPU4. Latency CPU0: 42/63/376 µs; CPU4: 39/60/324 µs
-(см. `power.txt`); `pc` имеет ненулевые счётчики, `ret` — 0 в срезе.
-Это idle ядер, не доказательство выключения XO или SoC suspend. Runtime PM
-виден по атрибутам; Hall — `control=auto`, `runtime_status=unsupported`,
-`wakeup=enabled`. Список активных wake locks не собирался: произвольные теги
-могут содержать информацию о приложениях; счётчик токенов не даёт атрибуции.
+**`VERIFIED_DEVICE`:** `cpuidle` uses `msm_idle` / `qcom` governor with `wfi`, `ret`, and `pc` states on CPU0 (`42/63/376 µs` latency) and CPU4 (`39/60/324 µs` latency, `power.txt`); `pc` counters increment while `ret` was `0` during snapshot (core idle only, not proof of XO shutdown or full SoC suspend). Runtime PM attributes show `onyx-hall` with `control=auto`, `runtime_status=unsupported`, `wakeup=enabled`. Active kernel wakelock names were not captured to avoid leaking installed package activity.
 
-**VERIFIED_DEVICE**: SMB2 charger и PM660 Gen3 fuel gauge (`supplement.txt`);
-shell не читает большинство `power_supply` атрибутов. Из разрешённых полей
-`dumpsys battery`: USB powered, level 72/100, status=2 (charging),
-health=2 (good), 4118 mV, 250 десятых °C, Li-ion, charge counter 2 161 643 µAh.
-Max charging current 500 000 µA — лимит, не измеренный ток; заряд батареи
-сейчас не следует делить на процент, чтобы получить паспортную ёмкость.
-Live DT содержит battery profile с меткой `3150mah` (**VERIFIED_DEVICE**),
-но точный физический pack и его фактическая ёмкость **UNKNOWN**.
+**`VERIFIED_DEVICE` (Charging & Battery):** PM660 SMB2 charger and Gen3 fuel gauge bound (`supplement.txt`). `dumpsys battery` reports USB powered, `level=72/100`, `status=2` (charging), `health=2` (good), `4118 mV`, `250` tenths °C, Li-ion, charge counter `2,161,643 µAh`, max charging current `500,000 µA` (limit, not measured draw). Live DT contains a `3150mah` battery profile, though actual cell SKU and rated capacity remain `UNKNOWN`.
 
-**VERIFIED_DEVICE**: два пассивных чтения `/proc/stat` и `/proc/meminfo`,
-2.22 с по `/proc/uptime`; 1.13% busy по суммарным jiffies, исключая idle+iowait.
-`MemFree` 513 568→513 436 KiB, `MemAvailable` 1 451 720→1 451 596 KiB,
-swap 1 048 572 KiB, свободна полностью. Это только два отсчёта USB-connected,
-не постоянный polling, не фон без ADB, не измерение мощности.
+**`VERIFIED_DEVICE` (Passive CPU/Mem Check):** Two passive samples of `/proc/stat` and `/proc/meminfo` spaced `2.22 s` apart showed `1.13%` busy CPU jiffies (excluding idle+iowait), `MemFree` `513,568 → 513,436 KiB`, `MemAvailable` `1,451,720 → 1,451,596 KiB`, and `1,048,572 KiB` completely unused swap (USB-connected idle snapshot only, not power draw).
 
-**UNKNOWN**: какие vendor-сервисы обязательны для Wi‑Fi/BT runtime PM и
-перехода в глубокий сон, фактическое wake от открытия, power draw и эффект
-подсветки/радио. Note Air 1 достигает XO shutdown на отдельном mainline-порте
-(**COMMUNITY_REPORTED**), не доказано для Kon‑Tiki 2.
+**`UNKNOWN`:** Mandatory vendor services for Wi-Fi/BT runtime PM, deep sleep XO shutdown (achieved on Note Air 1 in a separate mainline port — `COMMUNITY_REPORTED`, unverified on Kon-Tiki 2), cover open/close wake timing, and real power draw with frontlight/radios.
 
-**INFERRED**, проект Debian: один владелец политики suspend; `logind` и
-delay inhibitors для сброса транзакций приложений и остановки display queue;
-`kon-powerd` для Hall, frontlight и событий оборудования. На bring-up с
-временным PID 1 — без автосна, затем отдельно проверить suspend/readable wake
-stats, dark current/wake на отключённом USB, radio и крышку. Dev mode —
-осознанный inhibit с ключевым SSH по USB; не обещать непрерывную SSH-сессию
-через настоящий suspend. См. [архитектуру](../architecture/proposed-architecture.md).
+**`INFERRED` (KontikiOS Design Target):** Use a single suspend policy owner (`systemd-logind` with short delay inhibitors to quiesce display flushes) paired with `kon-powerd` managing Hall cover, frontlight channels, and hardware events. Keep auto-suspend off on initial RAM bring-up, isolate USB dev-mode SSH with explicit timeouts, and measure dark/battery current offline without USB attached. See [Proposed Architecture](https://github.com/KontikiOS/kontikios/blob/main/docs/architecture/proposed-architecture.md).

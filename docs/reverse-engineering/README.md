@@ -1,35 +1,20 @@
-# Реверс-инжиниринг ONYX BOOX Kon‑Tiki 2
+# Reverse Engineering — ONYX BOOX Kon-Tiki 2
 
-Исследуемая сборка: Android 10, 3.3.2-mc (13752), SDM636. Результаты
-относятся к этой сборке и исследованному экземпляру, не ко всем BOOX.
-Цель — запустить Debian 13 ARM64 без замены штатной загрузочной цепочки.
+**Target release:** Android 10, `3.3.2-mc` (build `13752`), Qualcomm SDM636. Findings apply to this specific build and inspected unit rather than all ONYX BOOX hardware.
+**Goal:** Support native Debian 13 ARM64 on **KontikiOS** without replacing the stock Qualcomm boot chain.
 
-| Подсистема | Где искать | Граница доказанного |
+| Subsystem | Documentation | Verification Boundary |
 |---|---|---|
-| SoC, память, хранилище, питание, панель и тач | [Аппаратный инвентарь](../hardware/overview.md), [отчёт M0](../milestones/M0-report.md) | Инвентарь Android и статические связи, не работоспособность периферии под mainline. |
-| Boot chain, Android boot v0, ABL, OTA, подписи | [Цепочка загрузки](boot-chain.md), [проверка OTA и реконструкция recovery](../milestones/M1-report.md#stock-recovery-восстановлен-офлайн-из-подписанного-ota) | Полный OTA сверён с сертификатом из Android. Это эталон релиза, не бэкап установленных разделов; политика PBL, откат и live `vbmeta` не проверены. |
-| eMMC, GPT, recovery, EDL | [Карта разделов](partition-layout.md), [EDL и малый бэкап](edl.md), [журнал M1](../milestones/M1-report.md) | Есть геометрия из sysfs, штатный recovery и возврат из EDL без programmer. Ни одной live GPT или копии раздела пока нет. |
-| Ядро, DT, USB и RAM-only загрузка | [Vendor kernel](kernel.md), [оценка mainline](../research/mainline-feasibility.md), [журнал M2](../milestones/M2-ram-bringup.md) | На устройстве ABL передал параметры пробы и диапазон initrd; Android загрузился с `skip_initramfs`. Встроенный `/init` и Debian `dash` работают в QEMU, не на плате. |
-| E-Ink, WBF и температурные зависимости | [Стек E-Ink](eink-stack.md), [панель](../hardware/display.md) | Статическая цепочка до драйвера, извлечённый из OTA WBF и его интервалы проверены. Активный WBF, VCOM и порядок питания в runtime не подтверждены. |
-| Зависимости от Android и минимальный Debian | [Android-зависимости](android-dependencies.md), [оценка Debian](../research/debian-feasibility.md) | Первый shell smoke не проверяет systemd, SSH, APT, обновление экрана или suspend. |
+| SoC, memory, storage, power, display, touch | [Hardware Overview](../hardware/overview.md) · [M0 Report](../milestones/M0-report.md) | Live Android sysfs/DT inventory and static bindings; does not prove mainline peripheral operation. |
+| Boot chain, Android boot v0, ABL, OTA, signatures | [Boot Chain](boot-chain.md) · [OTA Verification & Recovery Reconstruction](../milestones/M1-report.md#stock-recovery-reconstructed-offline-from-signed-ota) | Full OTA verified against device certificate store (`CMS Verification successful`); ABL RAM boot behavior further probed in `kernel`. |
+| eMMC, GPT & partitions | [Partition Layout](partition-layout.md) · [M1 Report](../milestones/M1-report.md) | Live sysfs geometry matched `48` partitions (`61,071,360` sectors). Live EDL GPT/backup/write validation is in [`KontikiOS/edl-discovery`](https://github.com/KontikiOS/edl-discovery). |
+| Vendor kernel, DT, USB & RAM boot | [Stock Kernel](kernel.md) · [Mainline Feasibility (`kernel`)](https://github.com/KontikiOS/kernel/blob/main/docs/research/mainline-feasibility.md) | ABL passes DT `chosen` args and initrd bounds (`skip_initramfs` active on stock boot). |
+| E-Ink pipeline, WBF & thermal policy | [E-Ink Stack](eink-stack.md) · [Display Hardware](../hardware/display.md) | Static framework/SurfaceFlinger/kernel chain traced; OTA `/waveform/eink_waveform.wbf` extracted & CRC-verified. Active runtime WBF/VCOM unprobed. |
+| Android dependencies & Debian compatibility | [Android Dependencies](android-dependencies.md) · [Debian Feasibility (`kontikios`)](https://github.com/KontikiOS/kontikios/blob/main/docs/research/debian-feasibility.md) | Baseline glibc ABI floor verified offline; full systemd/udev/radio stack unverified on device. |
 
-## Как читать и воспроизводить результаты
+## Reproducing Offline Analysis
 
-- [Источники и критерии достоверности](../research/sources.md),
-  [внешние проекты и версии](../research/external-projects.md),
-  [открытые вопросы](../research/unknowns.md) и [дорожная карта](../milestones/ROADMAP.md).
-- **M0:** читать только разрешённые атрибуты через `tools/discovery`; разбор OTA,
-  заголовков и ядра можно повторить отдельно, без устройства.
-- **M1:** `tools/recovery/unpack_system.py`, `tools/root/rebuild_stock_recovery.py`
-  и `tools/root/inspect_image.py` работают с локальными файлами. Инструмент
-  `tools/recovery/verify_backup.py` проверяет уже полученные копии и не умеет
-  читать устройство, прошивать или восстанавливать разделы.
-- **M2:** [сборка и QEMU](../milestones/M2-ram-bringup.md#воспроизведение-mainline-на-хосте)
-  работают на хосте. `tools/boot/sdm636-onyx-kontiki2-review.dts` — только
-  заготовка для сверки DT, не готовый образ и не инструкция по загрузке.
-
-В отчётах фиксируются версии, команды, ошибки, контрольные суммы публичных
-входов и границы выводов. Успешный ответ протокола не равен выполнению кода;
-данные из OTA не равны readback. Дампы, сырые логи и декомпиляция остаются
-локально в `artifacts/`; уникальные идентификаторы и хэши live-бэкапов
-не публикуются.
+- See [Sources & Evidence Criteria](https://github.com/KontikiOS/kontikios/blob/main/docs/research/sources.md), [External Projects](https://github.com/KontikiOS/kontikios/blob/main/docs/research/external-projects.md), [Open Questions](https://github.com/KontikiOS/kontikios/blob/main/docs/research/unknowns.md), and [Roadmap](https://github.com/KontikiOS/kontikios/blob/main/docs/milestones/ROADMAP.md).
+- **M0:** Collect allowlisted attributes via `tools/discovery/collect.py`; replay OTA/kernel analysis offline with `inspect_ota.py` and `inspect_boot.py`.
+- **M1:** Reconstruct `stock-recovery.img` from signed OTA via `tools/root/rebuild_stock_recovery.py` and verify boot headers with `tools/root/inspect_image.py`.
+- Keep raw captures, decompilations, and live dumps strictly in gitignored `artifacts/`.

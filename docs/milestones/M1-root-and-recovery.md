@@ -1,42 +1,14 @@
-# M1 — доступ и восстановление (план, не разрешение на выполнение)
+# M1 — Access & Recovery Gate Plan (Historical Baseline)
 
-Фактические результаты, включая успешный stock RAM boot, — в [отчёте M1](M1-report.md).
-Это условия ветки recovery/EDL, не предварительные требования к
-[M2 RAM bring-up](M2-ram-bringup.md). Разрешённый временный запуск не
-означает разрешения писать разделы или менять параметры безопасности.
+> [!NOTE]
+> Actual observed M1 execution results — including stock RAM boot, offline OTA CMS verification, and recovery reconstruction — are recorded in [M1 Report](M1-report.md). Full Sahara/Firehose validation and eMMC backup/write testing live in [`KontikiOS/edl-discovery`](https://github.com/KontikiOS/edl-discovery).
 
-**UNKNOWN**: подтверждённого взлома/root на текущей сборке нет, проверенного
-восстановления экземпляра тоже нет. Magisk и EDL-чтение обсуждались для
-Kon‑Tiki 2 другого владельца в 2021 (**COMMUNITY_REPORTED**). Эксплойты,
-обход проверок и записи в security state не являются задачей. Ревизия live ABL,
-поддержка изменённых RAM-образов и точный Firehose остаются неизвестными.
+This document defines the original pre-EDL recovery and root safety gates independent of temporary `fastboot boot` bring-up:
 
-### Gates, по порядку
+1. **Offline verification (no root):** Confirm exact OTA fingerprint match, extract `boot.img` and DTB, verify full OTA CMS signatures against device `otacerts.zip`, and reconstruct `stock-recovery.img` from the signed delta.
+2. **Owner readiness:** Confirm stable USB cable/power, encrypted local backup storage off-host, and explicit consent before any bootloader/EDL mode transition. Do not alter secure boot or lock state.
+3. **Return path verification:** Confirm clean entry/exit from EDL (`adb -d reboot edl` + forced Power reset) before testing any Firehose programmer. Never blindly test unknown loaders, auth bypasses, or hardware PCB shorts.
+4. **Read-only backup & structural verification:** Capture non-personal boot/GPT images first with duplicate-read verification; exclude RPMB, keys, and per-device radio/calibration data from public artifacts.
+5. **Go/no-go boundary:** Never overwrite `XBL`, `ABL`, `GPT`, or `vbmeta` without verified recovery infrastructure on target hardware.
 
-1. **Офлайн (без root)**. Модель и OTA fingerprint подтверждены, `boot.img`
-   и DTB точного релиза разобраны. Подпись полного OTA проверена, stock recovery
-   восстановлен из его дельты. Осталось найти точный `vbmeta`, проверенный
-   programmer и путь восстановления без рабочего Android/ABL.
-2. **Подготовка с владельцем**. Обсудить альтернативное устройство, vendor
-   recovery, стабильное питание/кабель, конфиденциальный локальный бэкап,
-   последствия потери данных и согласованный этап остановки. Любой переход
-   из Android — только с отдельным согласием. Если нужен пользовательский
-   root, сперва оценить штатный authorisable путь и возврат, не начинать с
-   модификации boot. Не менять secure boot или разблокировку.
-3. **Верификация возврата**. Вход в EDL из штатного Android и выход кнопкой
-   Power без programmer подтверждены. При наличии точного доверенного
-   programmer и отдельного согласия — подтвердить геометрию и
-   одинаковые короткие чтения, не пробовать чужие programmers, auth bypass или
-   аппаратные замыкания. Любая несогласованная геометрия, ошибка чтения или
-   непонятный USB mode — остановка.
-4. **Бэкап и proof**. Получить минимум необходимых неперсональных образов,
-   хэш и map обоих GPT при разрешённом чтении. Полный собственный архив
-   владельца — вне проекта, с шифрованием и отдельным согласием на присутствие
-   личных данных. Не читать RPMB/ключи и не трогать radio/calibration.
-   Восстановление тестируется на запасном устройстве или OEM сервисом.
-5. **Go/no-go recovery/EDL**. Go для чтения только с проверенным способом и
-   известной дорогой назад. Временный fastboot ведётся независимо, по M2.
-   Не заменять XBL/ABL, не стирать GPT/vbmeta и не расширять scope ради результата.
-
-Детали свидетельств — [EDL](../reverse-engineering/edl.md),
-[boot](../reverse-engineering/boot-chain.md), [открытые вопросы](../research/unknowns.md).
+See [`KontikiOS/edl-discovery`](https://github.com/KontikiOS/edl-discovery), [Boot Chain](../reverse-engineering/boot-chain.md), and [Open Questions (`kontikios`)](https://github.com/KontikiOS/kontikios/blob/main/docs/research/unknowns.md).
