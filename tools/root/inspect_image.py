@@ -42,7 +42,10 @@ def inspect_image(path):
         f.seek(-64, 2)
         footer = f.read(4) == b"AVBf"
         f.seek(0)
-        return {"bytes": size, "sha256": hashlib.file_digest(f, "sha256").hexdigest(),
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return {"bytes": size, "sha256": digest.hexdigest(),
                 "header_version": version, "page_bytes": page, "kernel_bytes": kernel,
                 "ramdisk_bytes": ramdisk, "ramdisk_format_hint": codec, "second_bytes": second,
                 "avb_footer_magic_at_eof_minus_64": footer}

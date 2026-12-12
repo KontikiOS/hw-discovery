@@ -65,8 +65,10 @@ def main():
         for f in sorted((raw / "files").rglob("*")):
             if f.is_file():
                 with f.open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                out.write(f"{digest}  {f.relative_to(raw)}\n")
+                    digest = hashlib.sha256()
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                out.write(f"{digest.hexdigest()}  {f.relative_to(raw)}\n")
 
 
 if __name__ == "__main__":

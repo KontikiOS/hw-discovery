@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 KontikiOS contributors
 
+import hashlib
 import re
 import struct
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from collect import sanitize_cmdline
-from derive import geometry, stats
+from derive import geometry, main as derive_main, stats
 from inspect_boot import fdt_fields
 
 
@@ -41,6 +45,35 @@ class DiscoveryTests(unittest.TestCase):
         out = stats(start, end)
         self.assertIn("cpu_busy_pct=10.00", out)
         self.assertRegex(out, re.compile(r"MemFree_KiB=100 -> 100"))
+
+    def test_derive_writes_file_hashes(self):
+        memory = "".join(f"{key}: 100 kB\n" for key in
+                         ("MemTotal", "MemFree", "MemAvailable", "Cached", "SwapTotal", "SwapFree"))
+        start = "[/proc/uptime]\n10.00 2\ncpu 10 0 10 50 0 0 0 0 5 0\n" + memory
+        end = "[/proc/uptime]\n12.00 4\ncpu 20 0 10 130 10 0 0 0 10 0\n" + memory
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            snapshot = root / "snapshot"
+            files = snapshot / "files"
+            files.mkdir(parents=True)
+            (snapshot / "storage.txt").write_text(
+                "lrwxrwxrwx boot -> /dev/block/mmcblk0p8\n"
+                "[/sys/block/mmcblk0/mmcblk0p8/start]\n23\n"
+                "[/sys/block/mmcblk0/mmcblk0p8/size]\n5\n"
+            )
+            (snapshot / "sample-a.txt").write_text(start)
+            (snapshot / "sample-b.txt").write_text(end)
+            payload = b"snapshot payload"
+            (files / "payload.bin").write_bytes(payload)
+            output = root / "derived"
+
+            with patch("sys.argv", ["derive.py", str(snapshot), str(output)]):
+                derive_main()
+
+            self.assertEqual(
+                (output / "sha256.txt").read_text(),
+                f"{hashlib.sha256(payload).hexdigest()}  files/payload.bin\n",
+            )
 
     def test_extracts_only_allowlisted_fdt_fields(self):
         names = b"compatible\0serial-number\0"
