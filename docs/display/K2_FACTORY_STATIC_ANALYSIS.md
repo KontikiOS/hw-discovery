@@ -116,14 +116,39 @@ and check-byte report.
   on a timing mismatch and must not run blindly.
 - **`VERIFIED_SOURCE`:** The EPDC's default temperature path asks the `TMST`
   regulator. In this kernel `max17135_tmst_get_temperature` is a stub returning
-  `25`, so the default bin is the `24–27 °C` one (index 8). The update path can
-  also replace the current temperature from a registered callback (or a
-  per-update value), so the real source is not fixed by the stub. Real MAX17135
+  `25`, so the default bin is the `24–27 °C` one (index 8). Real MAX17135
   temperatures are exposed separately by the sensor driver from registers
   `0x04`/`0x00` as `temp_input1/2`, and its `set_vcom` accepts millivolts.
-- **`INFERRED`:** A mainline software EPDC must obtain temperature itself. The
-  stock kernel defaults to a constant 25 °C and offers a callback path, but the
-  callback's runtime provider was not recovered offline.
+- **`VERIFIED_SOURCE`:** The callback provider was recovered. At probe the
+  driver checks the DT property `temp-deteck-from-pmic` (sic). If present, the
+  provider slot `[priv+0x2328]` is set to `onyx_epdc_get_temp_from_pmic`
+  (reads the `TMST` regulator voltage, `0xff` on regulator error; with the
+  stub that is still the constant 25). If absent — the Kon-Tiki 2 case, the
+  property is not in the K2 DTB — `register_ebc_temp_ops` installs
+  `epdc_thermal_get_temp_from_soc` instead.
+- **`VERIFIED_SOURCE`:** `epdc_thermal_get_temp_from_soc` averages the zones
+  named in the DT node `epdc-thermal-zones` (`type` + `factor` per zone,
+  parsed by `of_parse_epdc_thermal_zones`): for each zone it calls
+  `thermal_zone_get_temp` and accumulates `temp / factor`, then divides by
+  the zone count. The K2 DTB lists two zones: `battery` (factor `0x3e8` =
+  1000) and `emmc_therm` (factor `1`).
+- **`VERIFIED_SOURCE`:** Both update entry points refresh temperature through
+  the slot before building a waveform. `onyx_epdc_draw_mode0` (full refresh):
+  slot `NULL` → constant `24`; else `temp = slot()`, and `0xff` aborts the
+  update; it stores `seconds` at `[priv+0x68]` and `temp + [priv+0x74]` at
+  `[priv+0x70]`. `onyx_epdc_update_wb_sg` (per update) does the same store,
+  then calls `onyx_epdc_fb_get_temp_index` on the low byte and reprograms the
+  waveform via `onyx_epdc_set_temp` only when the bin changed. DT `temp-diff`
+  is read at probe into `[priv+0x74]`; it is absent from the K2 DTB.
+- **`VERIFIED_SOURCE`:** `onyx_epdc_fb_get_temp_index` linearly scans a
+  14-bin bound table at `[priv+0x710]` (208-byte stride, count at
+  `[priv+0x78c]`), returning the first index whose lower bound is ≤ the
+  temperature — matching the 14-bin WBF temperature layout.
+- **`UNKNOWN`:** What the two thermal zones actually return at runtime. The
+  thermal core reports millidegrees; `battery/1000` yields whole degrees, but
+  `emmc_therm/1` would only make sense if its sensor reports whole degrees
+  already. The resulting bin on real hardware must be checked read-only
+  (`temp_input` of both zones) before trusting the K2 temperature path.
 
 ## DSI profile
 
