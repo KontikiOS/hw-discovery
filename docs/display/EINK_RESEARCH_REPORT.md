@@ -1,5 +1,11 @@
 # Kon-Tiki 2 E-Ink: Mainline Linux Research Report
 
+> **Update:** The local OTA and factory kernel have since been analysed offline.
+> Waveform extraction, bridge-table recovery, VCOM/temperature paths and the
+> revised patch decision are in
+> [K2_FACTORY_STATIC_ANALYSIS.md](K2_FACTORY_STATIC_ANALYSIS.md). Statements
+> below that call the OTA opaque or the bridge table unrecovered are superseded.
+
 ## Executive summary
 
 **`VERIFIED_DEVICE`:** The Kon-Tiki 2 uses an ED078KH4-class E-Ink display path exposed by stock Android as a 1872×1404 panel, with a TC358762 at I²C `8-000b`, a MAX17135 at `8-0048`, and ONYX's `onyx_epdc_fb` software EPDC. Stock config has `CONFIG_DRM=n`; the panel is not a normal self-refreshing DRM panel.

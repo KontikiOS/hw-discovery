@@ -20,4 +20,4 @@ python3 -m unittest discover -s tools/display -v
 
 `ioctl-dump` accepts only the stock ioctl capture sizes documented by the existing static analysis: 40 bytes for `0x700c`, 4 for `0x700d`. It prints an opaque byte dump and deliberately does not assign field names.
 
-The WBF tools follow the public GlassineOS header/table/RLE descriptions. They enforce bounded reads and decoded-size limits but do not validate a CRC/checksum, panel-lot match, waveform authenticity, or compatibility with ED078KH4. The OTA WBF is not included in this repository; use only a separately authorized local file, and never commit proprietary firmware.
+The WBF tools follow the public GlassineOS header/table/RLE descriptions. They enforce bounded reads and decoded-size limits and report the four-byte table check byte, but do not validate a CRC, panel-lot match, waveform authenticity, or compatibility with ED078KH4. The OTA WBF is not included in this repository; use only a separately authorized local file, and never commit proprietary firmware.

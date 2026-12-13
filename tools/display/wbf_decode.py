@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Exploratory offline reader for the WBF layout used by public EPD parsers.
 
-This tool does not verify a checksum, identify a panel lot, or drive hardware.
-Decoded output is one unpacked 2-bit phase value per byte.
+This tool reports the table check byte; it does not identify a panel lot or
+drive hardware. Decoded output is one unpacked 2-bit phase value per byte.
 """
 
 import argparse
@@ -67,6 +67,27 @@ class Wbf:
     def _table(self, offset: int, count: int) -> None:
         if offset < 0 or offset + count * 4 > len(self.data):
             raise WbfError(f"table at 0x{offset:x} is out of bounds")
+
+    def _table_entries(self):
+        for mode in range(self.modes):
+            entry = self.mode_table + mode * 4
+            yield entry
+            table = self._pointer(entry)
+            self._table(table, self.temperatures)
+            for temperature in range(self.temperatures):
+                yield table + temperature * 4
+
+    def checksum_errors(self) -> list[tuple[int, int, int]]:
+        """Return (entry, stored, computed) where the entry's fourth byte is not
+        the low byte of its three address bytes summed."""
+        errors = []
+        for entry in self._table_entries():
+            value = u24(self.data, entry)
+            computed = ((value & 255) + (value >> 8 & 255) + (value >> 16 & 255)) & 255
+            stored = self.data[entry + 3]
+            if stored != computed:
+                errors.append((entry, stored, computed))
+        return errors
 
     def _pointer(self, offset: int) -> int:
         pointer = u24(self.data, offset)
@@ -136,6 +157,7 @@ def main() -> int:
             print(f"temperature_bins={waveform.temperatures}")
             print(f"temperature_boundaries={list(waveform.boundaries)}")
             print(f"mode_table_offset=0x{waveform.mode_table:x}")
+            print(f"table_checksum_mismatches={len(waveform.checksum_errors())}")
             for mode in range(waveform.modes):
                 for temp in range(waveform.temperatures):
                     phases = waveform.decode(mode, temp)
