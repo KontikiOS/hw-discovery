@@ -67,9 +67,13 @@ and check-byte report.
   factory kernel.
 - **`VERIFIED_SOURCE`:** Compared with the public Note Air
   `1872x1404_es103_90hz` table, the Kon-Tiki 2 table differs in only four
-  words: the two lane-assertion timers `0x0164`/`0x0168`, the low-power
-  transition timer `0x0114`, and the `0x0470` word. Every other register word
-  is identical.
+  words. Named after the mainline `tc358762`/RPi-touchscreen drivers:
+  - `PPI_D0S_CLRSIPOCOUNT` (`0x0164`) / `PPI_D1S_CLRSIPOCOUNT` (`0x0168`),
+    lane assertion timers: K2 `0x29` vs Note Air `0x23`;
+  - `PPI_LPTXTIMECNT` (`0x0114`), LPX low-power transition period:
+    K2 `8` vs Note Air `7`;
+  - `SYSPLL3` (`0x0470`): K2 `0xfc820000` vs Note Air `0x6c420000`.
+    Every other register word is identical.
 
 ### Why the selected table is labelled `2200x1650`
 
@@ -77,9 +81,14 @@ and check-byte report.
   The four differing words are bridge-side lane/LPX/PLL timing, while every
   other register word is byte-for-byte the same as a public 1872×1404 90 Hz
   table. A different raster would be expected to change more of the table.
-  The different `0x0470` value is consistent with retuning the bridge for the
-  host's DSI clock; the datasheet-level bit fields were not recovered, so this
-  remains an inference.
+  The different `SYSPLL3` (`0x0470`) value is consistent with retuning the
+  bridge for the host's DSI clock; this remains an inference.
+- **`UNKNOWN`:** The `SYSPLL3` bit fields. The mainline driver defines the
+  register but never writes it. The only public write is an RFC patch
+  (Kemnade, dri-devel msg638261, Moverio BT-200) that sets `0xB8640000`
+  over the default `0x47000000`, and its author left the divider fields a
+  TODO. The write must go through ULPS/stop-state transitions, not LPM, so
+  changing `0x0470` is not a free table edit.
 - **`UNKNOWN`:** The claim is still not confirmed on hardware. Read-only
   verification (dump `0x0470` and the raster registers after stock boot, or
   compare the DSI byte clock) would settle it.
