@@ -150,6 +150,45 @@ and check-byte report.
   already. The resulting bin on real hardware must be checked read-only
   (`temp_input` of both zones) before trusting the K2 temperature path.
 
+## K2 WBF engine adaptation (offline probe)
+
+- **`VERIFIED_SOURCE`:** The glassine-epd host suite ran against the K2 WBF:
+  11 tests ok, only the `real` v9 invariant failed
+  (`v9's record grew more than 10 % over v8's`).
+- **`VERIFIED_SOURCE`:** An offline probe replaying 16 flings over a text
+  page (A2 cut steps + GC16 flash, 24–27 °C bin): with heal only (v8-style)
+  the DC record is mean |dc| 1.12 with a 0.603-frame settling shortfall
+  (419k px ≥ 1 short); with snap+heal (v9) the shortfall is 0.000 but
+  mean |dc| is 1.32 (+18 %) and healing moves 6.7M pixel-frames. With the
+  optical model at level 1 the ratio worsens (1.01 → 1.50), so the model
+  degree is not the cause.
+- **`INFERRED`:** Classification: a model mismatch, not WBF incompatibility
+  and not a test bug. The engine's optical rail (tuned on the Note Air
+  panel) sits where the K2 waveforms leave pixels ~0.6 frames short; snap
+  parks idle pixels on that rail, growing the DC record, and heal pays it
+  back. The underlying panel property is the K2 WBF's strong negative DC
+  bias (negative total ≈ 6× positive).
+- **`INFERRED`:** Adaptation for K2: run the software EPDC with snap off
+  (matched cuts + heal as in v8), accepting the 0.6-frame shortfall; or
+  recalibrate the optical-model constants on the real panel first. The v8
+  path keeps mean |dc| ≈ 1.1 with no pixels beyond ±60.
+
+## Read-only hardware checks (before any experiment)
+
+1. **VCOM:** read the MAX17135 VCOM decoding of DVR `0x08` via the
+   regulator interface (`regulator_get_voltage` equivalent or debugfs) —
+   settles the `-1.370 V` default vs factory NVM question without writing.
+2. **Temperature:** read `battery` and `emmc_therm` thermal-zone
+   `temp_input`s and the MAX17135 `temp_input1/2` — resolves whether the
+   `factor 1` zone reports whole degrees and which bin the EPDC actually
+   lands in.
+3. **DSI profile:** dump the TC358762 registers after a stock boot
+   (read-only, including `0x0470`) and compare with the recovered
+   `2200x1650_f133_90hz` table — verifies the PLL-retune inference and the
+   raster label.
+4. **Waveform source:** identify which `.wbf` path stock userspace loads
+   and compare its hash with the recovered K2 WBF.
+
 ## DSI profile
 
 - **`VERIFIED_SOURCE`:** `qcom,dsi-pref-prim-pan` points at
