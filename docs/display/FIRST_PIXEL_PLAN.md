@@ -5,7 +5,7 @@ This is a staged future hardware plan, not an instruction to run it now. No phys
 ## Global gate and abort rules
 
 - **`VERIFIED_DEVICE`:** The current local review DTS keeps MDSS disabled and preserves the TLMM reserved mask `<0 114>`. Do not change that mask to make this plan work.
-- **`UNKNOWN`:** K2 GPIOs, rail mappings, bridge register table, PMIC VCOM/timing preset, DSI mode, buffer encoding, and local WBF bytes are unavailable.
+- **`VERIFIED_SOURCE`:** Static K2 GPIO and rail mappings are recorded from the factory boot DTB in [`GPIO_MAP.md`](GPIO_MAP.md). **`UNKNOWN`:** active pin ownership, bridge register table, PMIC VCOM preset, exact sequencing, DSI mode, buffer encoding, and local WBF bytes.
 - Never copy a Note Air or Leaf panel waveform, VCOM, panel supply voltage, bridge timing table, GPIO map, or reset sequence into K2 configuration without K2-specific evidence.
 - Keep any future HV control disabled by default. A driver reporting `hv=0` must not write PMIC ENABLE/DVR/timing registers as a side effect.
 - Abort on any unexpected GPIO ownership, regulator state, PMIC identity/value, fault bit, power-good timeout, DSI clock/transfer error, buffer overrun, WBF parse error, unexpected temperature, or visible panel artifact. Do not retry by changing VCOM, voltage, timing, reset pulse, or GPIO polarity.
@@ -15,7 +15,7 @@ This is a staged future hardware plan, not an instruction to run it now. No phys
 
 | # | Stage / dependencies | Expected result | Diagnostics to capture | Risk and safe abort |
 |---:|---|---|---|---|
-| 1 | **GPIO/regulator inventory.** Requires exact K2 stock DTB, K2-specific pin ownership review, and regulator tree; no GPIO output changes. | A static map connects each bridge/PMIC signal to a verified K2 node and confirms no TLMM safety-mask changes are needed. | DT node/property dump; regulator dependency graph; static comparison against `GPIO_MAP.md`; `dtbs_check` output. | Misassigned TLMM can hang the SoC or control another rail. Stop at static analysis if any ownership/polarity/supply is ambiguous. |
+| 1 | **GPIO/regulator inventory.** Static DTB mapping is recorded; active pin ownership and regulator-tree review remain. No GPIO output changes. | Confirm each static signal/supply reference against pinctrl ownership and the unchanged TLMM safety mask. | DT node/property dump; regulator dependency graph; static comparison against `GPIO_MAP.md`; `dtbs_check` output. | Misassigned TLMM can hang the SoC or control another rail. Stop at static analysis if any ownership/polarity/supply is ambiguous. |
 | 2 | **Temperature source.** Requires a verified K2 source and units/fallback. Read-only host tests first; device read later only under separate authorization. | Stable temperature in explicit units and a documented WBF range selection policy. | Source identity, raw value, conversion unit, selected interval at boundary tests, stale/missing sensor behavior. | Wrong bins choose unsafe/unmatched waveforms. Abort if source or units are unknown; do not substitute a Note Air source. |
 | 3 | **Power-sequence review.** Requires K2 PMIC and bridge facts from stock DT/source, exact calibration policy, and a reviewed PMIC driver. Initially power-off analysis only. | A sequence with known rails, order, polarity, delays, and complete disable path; HV remains disabled. | Static call graph; PMIC register allowlist; fault/POK handling; power-off error handling. | MAX17135 has panel-specific NVM. Never program VCOM/NVM or copy a sibling timing profile. Abort on any mismatch; no HV enable. |
 | 4 | **DSI bridge link (low voltage only).** Requires stages 1–3 review; exact K2 TC358762 table and DSI mode; verified way to guarantee PMIC HV off. | K2-approved bridge identity/readback and command-mode link established without energizing display HV or sending a drive waveform. | DSI clock/byte rate; mode; only K2-verified read-only register/status values; MSM/DSI error counters; link on/off trace. | Wrong bridge table/mode can overstress bridge or SoC link. Use only a K2-verified table. Abort on readback/clock/transfer mismatch; do not start a speculative stream. |
@@ -32,7 +32,7 @@ This is a staged future hardware plan, not an instruction to run it now. No phys
 
 | Stage range | Current status |
 |---|---|
-| 1–2 | Static source collection and host parser development can proceed; K2 GPIO and temperature policy remain `UNKNOWN`. |
+| 1–2 | Static GPIO/rail map is recorded; active pin ownership and temperature policy remain `UNKNOWN`. |
 | 3–4 | **Blocked** until exact K2 power/bridge data and a no-HV link proof are available. |
 | 5–6 | Host-side format and parser tests can proceed with synthetic fixtures; real K2 layout and WBF remain `UNKNOWN`. |
 | 7–12 | **Blocked**; no physical operation or high-voltage test was performed or authorized here. |

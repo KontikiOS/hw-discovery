@@ -35,7 +35,7 @@ Power sidecar: MAX17135 + verified supplies/GPIOs + bounded, guarded HV enable
 
 - **`INFERRED`:** This decomposition follows the public GlassineOS Note Air architecture and is compatible with the stock fact that ONYX runs a software EPDC.
 - **`VERIFIED_SOURCE`:** GlassineOS's Note Air transport presents a 285×1423 RGB888 mode over two DSI lanes. Its frame words carry 16 phase/data bits plus panel control signals in a 24-bit parallel output layout. This is a Note Air source fact, not a Kon-Tiki 2 property.
-- **`UNKNOWN`:** Kon-Tiki 2's exact DSI mode, lane count, timing, pixel packing, control-bit map, row orientation, byte order, scanout format, and whether it uses a 285×1423 stream.
+- **`UNKNOWN`:** The active Kon-Tiki 2 E-Ink DSI mode, lane count, timing, pixel packing, control-bit map, row orientation, byte order, scanout format, and whether it uses a 285×1423 stream. The boot DTB has an MDSS command-mode profile, but its connection to the `sepdc`/TC358762 path is not established.
 - **`INFERRED`:** A first mainline implementation should separate (1) low-voltage DSI/bridge transport, (2) framebuffer/pixel packing, (3) waveform parsing and state tracking, and (4) high-voltage power policy. This makes no single unverified component capable of refreshing the panel by itself.
 
 ## Evidence by boundary
@@ -44,9 +44,9 @@ Power sidecar: MAX17135 + verified supplies/GPIOs + bounded, guarded HV enable
 |---|---|---|
 | App/framework → stock EPDC | **`VERIFIED_DEVICE`:** static refresh call path; `0x700c` / `0x700d` copy sizes | Exact ABI fields, refresh mode mapping, update concurrency, buffer ownership |
 | Stock EPDC → MDSS/DSI | **`VERIFIED_DEVICE`:** stock uses SDM660-family MIPI mode and software EPDC build options | Kon-Tiki 2 controller register program, command/video mode flags, DSI clocks |
-| DSI → TC358762 | **`VERIFIED_DEVICE`:** bridge at I²C bus 8, address `0x0b`; **`VERIFIED_SOURCE`:** upstream generic DPI bridge exists | K2 table/index, reset order, output mode and signal layout |
+| DSI → TC358762 | **`VERIFIED_DEVICE`:** bridge at I²C bus 8, address `0x0b`; **`VERIFIED_SOURCE`:** factory DTB has `timing_index = 3`; upstream generic DPI bridge exists | K2 register table, active DSI mode, reset order, output mode and signal layout |
 | TC358762 → panel | **`VERIFIED_DEVICE`:** panel resolution/timing properties | Electrical pin map, panel interface mode, phase encoding, line/frame program |
-| MAX17135 → panel rails | **`VERIFIED_DEVICE`:** MAX17135 at I²C `8-0048`; **`VERIFIED_SOURCE`:** public MAX17135 exists for similar panels | K2 VCOM, timing preset, input supply path, GPIOs, acceptable enable conditions |
+| MAX17135 → panel rails | **`VERIFIED_DEVICE`:** MAX17135 at I²C `8-0048`; **`VERIFIED_SOURCE`:** factory DTB records supply phandles, GPIOs, and timing properties; public MAX17135 exists for similar panels | Calibrated K2 VCOM, active sequencing, acceptable enable conditions |
 | WBF → drive frames | **`VERIFIED_SOURCE`:** public WBF parsers document table pointers/RLE; **`VERIFIED_DEVICE`:** OTA-derived file size/hash/mode/temp counts recorded in repo | Local waveform bytes, compatibility, checksum verification, panel-lot selector |
 
 ## Mainline 6.12 reuse assessment

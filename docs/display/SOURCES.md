@@ -8,6 +8,7 @@ Source URLs are pinned where the upstream project exposes stable commit referenc
 |---|---|
 | [`docs/hardware/display.md`](../hardware/display.md) | **`VERIFIED_DEVICE`:** panel name/timings, I²C identities, framebuffers, stock DRM absence, frontlight. |
 | [`docs/reverse-engineering/eink-stack.md`](../reverse-engineering/eink-stack.md) | **`VERIFIED_DEVICE` / `VERIFIED_SOURCE`:** stock app-to-EPDC path, ioctl copy sizes, OTA WBF metadata and hash, known ABI gaps. |
+| Local allowlisted stock boot image and embedded FDT (details/hashes in [research report](EINK_RESEARCH_REPORT.md)) | **`VERIFIED_SOURCE`:** static factory `/eink-timings`, `sepdc`, MDSS profile, TC358762/MAX17135 nodes, GPIOs and supply phandles; no runtime claim. |
 | [`docs/reverse-engineering/kernel.md`](../reverse-engineering/kernel.md) | **`VERIFIED_DEVICE` / `VERIFIED_SOURCE`:** stock kernel/config findings and limits. |
 | `kernel/docs/milestones/M2-evidence.md` and `kernel/tools/boot/sdm636-onyx-kontiki2-review.dts` | **`VERIFIED_SOURCE`:** current GPIO safety investigation and review-DTS policy; not stock panel GPIO evidence. |
 
@@ -59,4 +60,4 @@ The paths below are in the local source tree at `kernel/artifacts/analysis/m3/in
 
 ## Source availability caveat
 
-**`VERIFIED_SOURCE`:** The private Kon-Tiki 2 OTA-derived metadata/hash are documented in the existing reverse-engineering records, but the OTA/WBF/stock DTB are not present in the current workspace. The public Leaf artifact is a sibling reference only. No raw device data, private dump, or proprietary binary is copied into these documents or host tools.
+**`VERIFIED_SOURCE`:** An allowlisted local stock boot image and its embedded FDT were analyzed offline; the extracted binary and full decompilation are not committed. The local `KonOS-edl/artifacts/external/update.upx` is present but was not decrypted because doing so would require accessing key material; no key was retrieved or inspected. No standalone K2 WBF or loose display module was found in the inspected allowed paths. No raw eMMC/user-area image or unrelated partition dump was opened. The public Leaf artifact remains sibling-only evidence.
