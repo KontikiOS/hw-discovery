@@ -55,6 +55,7 @@ Hardware specification, Qualcomm SDM636 Device Tree analysis, eMMC partition lay
   - `tools/discovery/inspect_ota.py` & `inspect_boot.py` — host-only UPX decryption (targeted ZIP ranges) and v0 boot/DTB inspection
   - `tools/root/inspect_image.py` & `rebuild_stock_recovery.py` — legacy boot/recovery inspection and OTA `stock-recovery.img` reconstruction
   - `tools/display/` — offline Rust WBF/framebuffer/ioctl helpers, mock gray-frame validation, and Python WBF cross-checker; never opens device nodes
+  - [`tools/wireless/`](tools/wireless/README.md) — offline WCN3990 BDF inspector/packer (`pack_ath10k_bdf.py`), official `.upx` wireless inventory extractor (`extract_ota_wireless.py`), host firmware manifest validator (`check_firmware_manifest.py`), and `4` unit tests (`test_wireless_tools.py`)
 
 ## Getting Started (Offline / Host Discovery)
 
