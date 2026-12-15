@@ -48,11 +48,13 @@ Hardware specification, Qualcomm SDM636 Device Tree analysis, eMMC partition lay
 
 - **Hardware Reference (`docs/hardware/`):** [Overview](docs/hardware/overview.md) · [SoC, Memory & Radio](docs/hardware/soc.md) · [Display & Frontlight](docs/hardware/display.md) · [Touch, Keys & Cover](docs/hardware/touch.md) · [Storage](docs/hardware/storage.md) · [Power & Wakeup](docs/hardware/power.md)
 - **Reverse Engineering (`docs/reverse-engineering/`):** [Index](docs/reverse-engineering/README.md) · [Boot Chain](docs/reverse-engineering/boot-chain.md) · [Partition Layout](docs/reverse-engineering/partition-layout.md) · [E-Ink Stack](docs/reverse-engineering/eink-stack.md) · [Android Dependencies](docs/reverse-engineering/android-dependencies.md) · [Stock Kernel](docs/reverse-engineering/kernel.md)
+- **Display Research (`docs/display/`):** [Research report](docs/display/EINK_RESEARCH_REPORT.md) · [Pipeline](docs/display/DISPLAY_PIPELINE.md) · [Reuse matrix](docs/display/DRIVER_REUSE_MATRIX.md) · [GPIO map](docs/display/GPIO_MAP.md) · [First-pixel plan](docs/display/FIRST_PIXEL_PLAN.md) · [Sources](docs/display/SOURCES.md)
 - **Milestones (`docs/milestones/`):** [M0 Report](docs/milestones/M0-report.md) · [M1 Report](docs/milestones/M1-report.md) · [M1 Root & Recovery Plan](docs/milestones/M1-root-and-recovery.md)
-- **Host Tools (`tools/discovery/`, `tools/root/`):**
+- **Host Tools (`tools/discovery/`, `tools/root/`, `tools/display/`):**
   - `tools/discovery/collect.py` & `derive.py` — allowlisted ADB UID 2000 collector and sanitized offline analysis
   - `tools/discovery/inspect_ota.py` & `inspect_boot.py` — host-only UPX decryption (targeted ZIP ranges) and v0 boot/DTB inspection
   - `tools/root/inspect_image.py` & `rebuild_stock_recovery.py` — legacy boot/recovery inspection and OTA `stock-recovery.img` reconstruction
+  - `tools/display/` — offline Rust WBF/framebuffer/ioctl helpers, mock gray-frame validation, and Python WBF cross-checker; never opens device nodes
 
 ## Getting Started (Offline / Host Discovery)
 
@@ -69,6 +71,10 @@ python3 tools/discovery/derive.py artifacts/raw/<SNAPSHOT_NAME> artifacts/analys
 # 3. Offline OTA metadata & boot/DTB extraction (no device connection required)
 uv run --no-project --with pycryptodome python3 tools/discovery/inspect_ota.py --metadata --out artifacts/analysis/ota-replay
 python3 tools/discovery/inspect_boot.py artifacts/analysis/ota-replay/boot.img --image artifacts/analysis/ota-replay/Image --dtb-dir artifacts/analysis/ota-replay/dtb
+
+# 4. Offline E-Ink host tools (no device I/O; see tools/display/README.md)
+cargo test --manifest-path tools/display/Cargo.toml
+python3 -m unittest discover -s tools/display -v
 ```
 
 ## Licensing & Attribution

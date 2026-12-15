@@ -6,6 +6,7 @@
 /artifacts/analysis/*
 !/artifacts/analysis/.gitkeep
 __pycache__/
+tools/display/target/
 .venv/
 *.apk
 *.jar
