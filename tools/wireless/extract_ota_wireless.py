@@ -23,6 +23,8 @@ MODEM_ALLOW_PATTERNS = (
     re.compile(r"^modem\.mdt$", re.IGNORECASE),
     re.compile(r"^modem\.b\d{2}$", re.IGNORECASE),
     re.compile(r"^wlanmdsp\.mbn$", re.IGNORECASE),
+    re.compile(r"^data\.msc$", re.IGNORECASE),
+    re.compile(r"^qdsp6m\.qdb$", re.IGNORECASE),
     re.compile(r"^bdwlan(\.[0-9a-f]+|\.b[0-9a-f]{2}|_?[a-z0-9_]*\.bin|\.bin)$", re.IGNORECASE),
 )
 BT_ALLOW_PATTERNS = (
@@ -192,8 +194,9 @@ def stage_from_directories(
             lname = p.name.lower()
             if lname.startswith("bdwlan"):
                 target = b_dest / p.name
-            elif lname == "wlanmdsp.mbn":
-                target = out_fw / "ath10k" / "WCN3990" / "hw1.0" / "wlanmdsp.mbn"
+            elif lname in ("wlanmdsp.mbn", "data.msc", "qdsp6m.qdb"):
+                # tqftpserv maps /readonly/firmware/image/<name> -> /lib/firmware/<name>
+                target = out_fw / lname
             else:
                 target = m_dest / p.name
             target.parent.mkdir(parents=True, exist_ok=True)

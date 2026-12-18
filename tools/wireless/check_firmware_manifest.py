@@ -55,6 +55,17 @@ def _validate_qca_tlv(data: bytes, expected_type: int) -> dict:
     type_len = struct.unpack_from("<I", data, 0)[0]
     tlv_type = type_len & 0xff
     tlv_len = type_len >> 8
+    # Qualcomm NVM files (crnv21.bin) wrap TLV type 2 (NVM) inside container TLV type 4
+    # (decoded directly in drivers/bluetooth/btqca.c).
+    if tlv_type == 4 and expected_type == 2 and tlv_len + 4 <= len(data) and len(data) >= 12:
+        inner_tl = struct.unpack_from("<I", data, 4)[0]
+        tlv_type = inner_tl & 0xff
+        tlv_len = inner_tl >> 8
+        if tlv_type != expected_type:
+            raise ValueError(f"unexpected inner TLV type {tlv_type}, expected {expected_type}")
+        if tlv_len + 8 > len(data):
+            raise ValueError(f"truncated inner TLV payload: file is {len(data)}")
+        return {"tlv_type": tlv_type, "tlv_len": tlv_len, "container_type": 4}
     if tlv_type != expected_type:
         raise ValueError(f"unexpected TLV type {tlv_type}, expected {expected_type}")
     if tlv_len + 4 > len(data):
@@ -106,7 +117,22 @@ def validate_firmware_tree(root: Path) -> dict:
         except ValueError as exc:
             errors.append(f"invalid {mss_dir}/modem.mdt: {exc}")
 
-    # 2. ath10k WCN3990 metadata firmware-5.bin
+    # 2. WLAN DSP firmware served by tqftpserv (/readonly/firmware/image/wlanmdsp.mbn -> wlanmdsp.mbn)
+    wlanmdsp_path, wlanmdsp_data = _read_fw(root, "wlanmdsp.mbn")
+    if wlanmdsp_data is None:
+        errors.append("missing top-level wlanmdsp.mbn (required by tqftpserv for MPSS wlan_process)")
+    else:
+        try:
+            phnum = _elf_phnum(wlanmdsp_data)
+            verified.append({
+                "path": str(wlanmdsp_path.relative_to(root)),
+                "phnum": phnum,
+                "sha256": hashlib.sha256(wlanmdsp_data).hexdigest(),
+            })
+        except ValueError as exc:
+            errors.append(f"invalid wlanmdsp.mbn: {exc}")
+
+    # 3. ath10k WCN3990 metadata firmware-5.bin
     fw5_path, fw5_data = _read_fw(root, "ath10k/WCN3990/hw1.0/firmware-5.bin")
     if fw5_data is None:
         errors.append("missing ath10k/WCN3990/hw1.0/firmware-5.bin")

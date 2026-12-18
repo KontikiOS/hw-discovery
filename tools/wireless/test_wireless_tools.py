@@ -56,6 +56,7 @@ class TestWirelessTools(unittest.TestCase):
             (mss / "modem.mdt").write_bytes(make_synthetic_elf32(3))
             for i in range(3):
                 (mss / f"modem.b{i:02d}").write_bytes(b"SEG")
+            (root / "wlanmdsp.mbn").write_bytes(make_synthetic_elf32(2))
             wdir = root / "ath10k/WCN3990/hw1.0"
             (wdir / "onyx_kontiki2").mkdir(parents=True)
             (wdir / "firmware-5.bin").write_bytes(b"QCA-ATH10K\x00\x00\x02\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00")
@@ -66,7 +67,8 @@ class TestWirelessTools(unittest.TestCase):
             qca = root / "qca"
             qca.mkdir()
             (qca / "crbtfw21.tlv").write_bytes(make_synthetic_tlv(1, b"\x00" * 32))
-            (qca / "crnv21.bin").write_bytes(make_synthetic_tlv(2, b"\x00" * 16))
+            # Outer TLV type 4 wrapping TLV type 2 (matches real WCN3990 crnv21.bin)
+            (qca / "crnv21.bin").write_bytes(make_synthetic_tlv(4, make_synthetic_tlv(2, b"\x00" * 16)))
 
             res = cfm.validate_firmware_tree(root)
             self.assertTrue(res["ok"], res)
@@ -93,6 +95,8 @@ class TestWirelessTools(unittest.TestCase):
             (modem / "mba.mbn").write_bytes(make_synthetic_elf32(1))
             (modem / "modem.mdt").write_bytes(make_synthetic_elf32(1))
             (modem / "modem.b00").write_bytes(b"SEG")
+            (modem / "wlanmdsp.mbn").write_bytes(make_synthetic_elf32(2))
+            (modem / "data.msc").write_bytes(b"MSC")
             (modem / "bdwlan.bin").write_bytes(b"BDF" * 500)
             (modem / "WCNSS_qcom_wlan_nv.bin").write_bytes(b"PRIVATE")
             (bt / "crbtfw21.tlv").write_bytes(make_synthetic_tlv(1, b"\x00" * 16))
@@ -102,6 +106,8 @@ class TestWirelessTools(unittest.TestCase):
             rep = eow.stage_from_directories(out, modem_dir=modem, bt_dir=bt)
             dsts = {x["dst"] for x in rep["staged"]}
             self.assertIn("qcom/sdm636/onyx/kontiki2/mba.mbn", dsts)
+            self.assertIn("wlanmdsp.mbn", dsts)
+            self.assertIn("data.msc", dsts)
             self.assertIn("ath10k/WCN3990/hw1.0/onyx_kontiki2/bdwlan.bin", dsts)
             self.assertIn("qca/crbtfw21.tlv", dsts)
             self.assertFalse((out / "qca/.bt_nv.bin").exists())
